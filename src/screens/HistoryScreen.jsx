@@ -24,14 +24,15 @@ function getDateHeading(dateStr) {
   const diffTime = today.getTime() - target.getTime();
   const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
 
-  const label = target.toLocaleDateString("en-US", {
+  const dayName = target.toLocaleDateString("en-US", { weekday: "short" });
+  const monthDay = target.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
   });
 
-  if (diffDays === 0) return `Today · ${label}`;
-  if (diffDays === 1) return `Yesterday · ${label}`;
-  return label;
+  if (diffDays === 0) return `Today · ${monthDay}`;
+  if (diffDays === 1) return `Yesterday · ${monthDay}`;
+  return `${dayName} · ${monthDay}`;
 }
 
 export default function HistoryScreen({ records = mockDoseRecords }) {
@@ -71,6 +72,10 @@ export default function HistoryScreen({ records = mockDoseRecords }) {
     return { dateStr, label, total, taken, pct };
   });
 
+  const totalPossibleWeek = weeklyStats.reduce((acc, s) => acc + s.total, 0);
+  const totalTakenWeek = weeklyStats.reduce((acc, s) => acc + s.taken, 0);
+  const overallWeekPct = totalPossibleWeek === 0 ? 0 : Math.round((totalTakenWeek / totalPossibleWeek) * 100);
+
   return (
     <ScreenContainer>
       <AppHeader
@@ -88,50 +93,58 @@ export default function HistoryScreen({ records = mockDoseRecords }) {
           style={{
             display: "flex",
             flexDirection: "column",
-            gap: spacing.sectionGap || 20,
+            gap: 24,
           }}
         >
-          {/* Weekly Adherence Summary */}
+          {/* This week card */}
           <section
             style={{
               background: colors.surface,
               border: `1px solid ${colors.border}`,
-              borderRadius: 14,
-              padding: 16,
+              borderRadius: 18,
+              padding: 20,
               display: "flex",
               flexDirection: "column",
-              gap: 12,
+              gap: 16,
+              boxShadow: "0 4px 12px rgba(28, 45, 55, 0.04)",
             }}
           >
-            <h2
-              style={{
-                ...typography.cardTitle,
-                color: colors.textPrimary,
-                margin: 0,
-                fontSize: 18,
-              }}
-            >
-              Weekly Adherence Summary
-            </h2>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+              <h2
+                style={{
+                  ...typography.cardTitle,
+                  fontFamily: 'Georgia, serif',
+                  color: colors.textPrimary,
+                  margin: 0,
+                  fontSize: 20,
+                }}
+              >
+                This week
+              </h2>
+              <span style={{ ...typography.bodyMedium, color: colors.primary, fontWeight: 700, fontSize: 16 }}>
+                {overallWeekPct}% taken
+              </span>
+            </div>
+
             <div
               style={{
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "flex-end",
                 gap: 8,
-                height: 90,
+                height: 100,
                 paddingTop: 10,
               }}
             >
               {weeklyStats.map((stat) => {
                 const barColor =
-                  stat.pct >= 80
-                    ? colors.success || "#168451"
-                    : stat.pct >= 40
-                    ? colors.warning || "#D97706"
-                    : stat.total === 0
+                  stat.total === 0
                     ? colors.border
-                    : colors.danger || "#B54747";
+                    : stat.pct >= 80
+                    ? colors.success
+                    : stat.pct >= 40
+                    ? colors.warning
+                    : colors.danger;
 
                 return (
                   <div
@@ -141,12 +154,12 @@ export default function HistoryScreen({ records = mockDoseRecords }) {
                       display: "flex",
                       flexDirection: "column",
                       alignItems: "center",
-                      gap: 6,
+                      gap: 8,
                     }}
                   >
                     <span
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: colors.textSecondary,
                         fontWeight: 600,
                       }}
@@ -156,10 +169,10 @@ export default function HistoryScreen({ records = mockDoseRecords }) {
                     <div
                       style={{
                         width: "100%",
-                        maxWidth: 28,
-                        height: 60,
+                        maxWidth: 32,
+                        height: 70,
                         background: colors.skippedLight,
-                        borderRadius: 6,
+                        borderRadius: 8,
                         display: "flex",
                         alignItems: "flex-end",
                         overflow: "hidden",
@@ -170,13 +183,14 @@ export default function HistoryScreen({ records = mockDoseRecords }) {
                           width: "100%",
                           height: `${stat.total === 0 ? 0 : stat.pct}%`,
                           background: barColor,
-                          borderRadius: "4px 4px 0 0",
+                          borderRadius: "6px 6px 0 0",
+                          transition: "height 0.3s ease",
                         }}
                       />
                     </div>
                     <span
                       style={{
-                        fontSize: 12,
+                        fontSize: 13,
                         color: colors.textSecondary,
                         fontWeight: 700,
                       }}
@@ -197,7 +211,6 @@ export default function HistoryScreen({ records = mockDoseRecords }) {
               const taken = dayRecs.filter(
                 (r) => r.status === "taken"
               ).length;
-              const pct = total === 0 ? 0 : Math.round((taken / total) * 100);
 
               return (
                 <section key={date}>
@@ -206,15 +219,16 @@ export default function HistoryScreen({ records = mockDoseRecords }) {
                       display: "flex",
                       justifyContent: "space-between",
                       alignItems: "baseline",
-                      marginBottom: 8,
+                      marginBottom: 10,
                     }}
                   >
                     <h2
                       style={{
                         ...typography.sectionTitle,
+                        fontFamily: 'Georgia, serif',
                         color: colors.textPrimary,
                         margin: 0,
-                        fontSize: 19,
+                        fontSize: 20,
                       }}
                     >
                       {getDateHeading(date)}
@@ -223,20 +237,21 @@ export default function HistoryScreen({ records = mockDoseRecords }) {
                       style={{
                         ...typography.supporting,
                         color: colors.textSecondary,
-                        fontSize: 14,
+                        fontSize: 15,
                         fontWeight: 600,
                       }}
                     >
-                      {pct}% taken · {taken} of {total}
+                      {taken} of {total} taken
                     </span>
                   </div>
 
                   <div
                     style={{
-                      padding: "0 14px",
+                      padding: "4px 16px",
                       background: colors.white,
                       border: `1px solid ${colors.border}`,
-                      borderRadius: 14,
+                      borderRadius: 16,
+                      boxShadow: "0 2px 8px rgba(28, 45, 55, 0.03)",
                     }}
                   >
                     {dayRecs.map((record, index) => (

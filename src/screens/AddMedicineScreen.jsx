@@ -6,7 +6,6 @@ import { typography } from "../theme/typography";
 
 import ScreenContainer from "../components/common/ScreenContainer";
 import AppHeader from "../components/common/AppHeader";
-import InlineError from "../components/common/InlineError";
 import TimePickerChip from "../components/medicine/TimePickerChip";
 
 const TIME_OPTIONS = [
@@ -21,8 +20,8 @@ const inputStyle = {
   minHeight: 52,
   boxSizing: "border-box",
   padding: "12px 14px",
-  border: `1.5px solid ${colors.borderStrong || colors.border}`,
-  borderRadius: 10,
+  border: `1.5px solid ${colors.borderStrong}`,
+  borderRadius: 12,
   background: colors.white,
   color: colors.textPrimary,
   fontFamily: "inherit",
@@ -31,10 +30,18 @@ const inputStyle = {
 
 const labelStyle = {
   display: "block",
-  marginBottom: 8,
+  marginBottom: 6,
   color: colors.textPrimary,
   ...typography.bodyMedium,
   fontWeight: 700,
+  fontSize: 16,
+};
+
+const helperStyle = {
+  ...typography.supporting,
+  color: colors.textSecondary,
+  fontSize: 14,
+  margin: "6px 0 0",
 };
 
 export default function AddMedicineScreen({
@@ -47,13 +54,18 @@ export default function AddMedicineScreen({
   const [selectedTimes, setSelectedTimes] = useState(
     initialMedicine?.schedule?.map((item) => item.period) || ["morning"]
   );
+  const [customTimes, setCustomTimes] = useState(
+    initialMedicine?.schedule?.filter((item) => !TIME_OPTIONS.some(o => o.id === item.period)) || []
+  );
+  const [customInput, setCustomInput] = useState("");
+
   const [durationDays, setDurationDays] = useState(
     initialMedicine?.durationDays?.toString() || "30"
   );
   const [startingStock, setStartingStock] = useState(
     initialMedicine?.startingStock?.toString() || "30"
   );
-  const [hasError, setHasError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   const toggleTime = (timeId) => {
     setSelectedTimes((current) =>
@@ -63,25 +75,54 @@ export default function AddMedicineScreen({
     );
   };
 
+  const handleAddCustomTime = (e) => {
+    e.preventDefault();
+    if (!customInput.trim()) return;
+    const newCustom = {
+      id: `custom-${Date.now()}`,
+      period: `custom-${Date.now()}`,
+      label: customInput.trim(),
+      time: customInput.trim(),
+    };
+    setCustomTimes((prev) => [...prev, newCustom]);
+    setCustomInput("");
+  };
+
+  const handleRemoveCustomTime = (id) => {
+    setCustomTimes((prev) => prev.filter((item) => item.id !== id));
+  };
+
   const handleSubmit = (event) => {
     event.preventDefault();
 
-    const valid =
-      name.trim().length > 0 &&
-      dose.trim().length > 0 &&
-      selectedTimes.length > 0 &&
-      Number(durationDays) > 0 &&
-      Number(startingStock) > 0;
+    const totalSelectedCount = selectedTimes.length + customTimes.length;
 
-    if (!valid) {
-      setHasError(true);
+    if (!name.trim()) {
+      setErrorMessage("Please enter a medicine name.");
+      return;
+    }
+    if (!dose.trim()) {
+      setErrorMessage("Please enter a dose (e.g. 500 mg).");
+      return;
+    }
+    if (totalSelectedCount === 0) {
+      setErrorMessage("Please select at least one time of day.");
+      return;
+    }
+    const durationNum = Number(durationDays);
+    if (isNaN(durationNum) || durationNum <= 0) {
+      setErrorMessage("Please enter a valid duration in days.");
+      return;
+    }
+    const stockNum = Number(startingStock);
+    if (isNaN(stockNum) || stockNum <= 0) {
+      setErrorMessage("Please enter a valid starting stock.");
       return;
     }
 
-    const stock = Number(startingStock);
-    const scheduleCount = selectedTimes.length;
+    setErrorMessage("");
 
-    const schedule = TIME_OPTIONS.filter((option) =>
+    const baseSchedule = TIME_OPTIONS.filter((option) =>
       selectedTimes.includes(option.id)
     ).map((option) => ({
       id: option.id,
@@ -90,24 +131,24 @@ export default function AddMedicineScreen({
       time: option.time,
     }));
 
+    const schedule = [...baseSchedule, ...customTimes];
+
     const medicine = {
       id: initialMedicine?.id || `medicine-${Date.now()}`,
       name: name.trim(),
       dose: dose.trim(),
       schedule,
-      durationDays: Number(durationDays),
-      startingStock: stock,
-      remainingStock: initialMedicine ? initialMedicine.remainingStock : stock,
+      durationDays: durationNum,
+      startingStock: stockNum,
+      remainingStock: initialMedicine ? initialMedicine.remainingStock : stockNum,
       estimatedRemainingDays: Math.floor(
-        (initialMedicine ? initialMedicine.remainingStock : stock) / scheduleCount
+        (initialMedicine ? initialMedicine.remainingStock : stockNum) / Math.max(1, totalSelectedCount)
       ),
     };
 
-    setHasError(false);
-
     const result = onSave?.(medicine);
     if (result === false) {
-      setHasError(true);
+      setErrorMessage("Unable to save medicine. Please try again.");
     }
   };
 
@@ -115,21 +156,25 @@ export default function AddMedicineScreen({
     <ScreenContainer>
       <AppHeader
         title={initialMedicine ? "Edit Medicine" : "Add Medicine"}
-        subtitle="Enter your medicine details and schedule."
+        subtitle="Enter medicine details, schedule, and stock."
         action={
           <button
             type="button"
             onClick={onCancel}
             aria-label="Close"
             style={{
-              minWidth: 48,
-              minHeight: 48,
-              border: `1px solid ${colors.border}`,
-              borderRadius: 10,
+              minWidth: 44,
+              minHeight: 44,
+              border: `1px solid ${colors.borderStrong}`,
+              borderRadius: 12,
               background: colors.white,
               color: colors.textPrimary,
-              fontSize: 24,
+              fontSize: 22,
               cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
             }}
           >
             ×
@@ -142,7 +187,8 @@ export default function AddMedicineScreen({
         style={{
           display: "flex",
           flexDirection: "column",
-          gap: 20,
+          gap: 22,
+          paddingBottom: 60,
         }}
       >
         {/* 1. Medicine Name */}
@@ -159,6 +205,7 @@ export default function AddMedicineScreen({
             autoComplete="off"
             style={inputStyle}
           />
+          <p style={helperStyle}>Enter brand or generic medicine name.</p>
         </div>
 
         {/* 2. Dose */}
@@ -171,22 +218,23 @@ export default function AddMedicineScreen({
             type="text"
             value={dose}
             onChange={(event) => setDose(event.target.value)}
-            placeholder="e.g. 1 tablet / 500 mg"
+            placeholder="e.g. 500 mg or 1 tablet"
             style={inputStyle}
           />
+          <p style={helperStyle}>Specify strength per dose.</p>
         </div>
 
-        {/* 3. Times of Day */}
+        {/* 3. Times of Day - Four big cards */}
         <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
           <legend style={labelStyle}>Times of Day</legend>
-          <p style={{ ...typography.supporting, color: colors.textSecondary, margin: "0 0 10px" }}>
-            Select one or more times when you take this medicine.
+          <p style={{ ...helperStyle, margin: "0 0 12px" }}>
+            Tap one or more times when you take this medicine.
           </p>
           <div
             style={{
               display: "grid",
               gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-              gap: 10,
+              gap: 12,
             }}
           >
             {TIME_OPTIONS.map((option) => (
@@ -199,9 +247,87 @@ export default function AddMedicineScreen({
               />
             ))}
           </div>
+
+          {/* Custom time chips */}
+          <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ display: "flex", gap: 8 }}>
+              <input
+                type="text"
+                value={customInput}
+                onChange={(e) => setCustomInput(e.target.value)}
+                placeholder="Add custom time (e.g. 10:30 AM)"
+                style={{ ...inputStyle, minHeight: 44, fontSize: 15, flex: 1 }}
+              />
+              <button
+                type="button"
+                onClick={handleAddCustomTime}
+                style={{
+                  minHeight: 44,
+                  minWidth: 44,
+                  padding: "0 16px",
+                  border: 0,
+                  borderRadius: 10,
+                  background: colors.primary,
+                  color: colors.white,
+                  ...typography.button,
+                  fontSize: 14,
+                  cursor: "pointer",
+                }}
+              >
+                Add Time
+              </button>
+            </div>
+
+            {customTimes.length > 0 && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
+                {customTimes.map((item) => (
+                  <span
+                    key={item.id}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "6px 12px",
+                      borderRadius: 10,
+                      background: colors.primaryLight,
+                      color: colors.primaryDark,
+                      ...typography.supporting,
+                      fontSize: 14,
+                      fontWeight: 600,
+                      border: `1px solid ${colors.primary}`,
+                    }}
+                  >
+                    {item.label}
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCustomTime(item.id)}
+                      aria-label={`Remove ${item.label}`}
+                      style={{
+                        background: "transparent",
+                        border: 0,
+                        color: colors.primaryDark,
+                        cursor: "pointer",
+                        fontSize: 16,
+                        fontWeight: 700,
+                        padding: 0,
+                        lineHeight: 1,
+                        width: 44,
+                        height: 44,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
         </fieldset>
 
-        {/* 4. Duration (days) with Stepper */}
+        {/* 4. Duration (days) with Stepper and direct typing */}
         <div>
           <label htmlFor="duration-days" style={labelStyle}>
             Duration (days)
@@ -214,15 +340,19 @@ export default function AddMedicineScreen({
                   Math.max(1, Number(prev || 30) - 5).toString()
                 )
               }
+              aria-label="Decrease duration"
               style={{
-                minWidth: 48,
-                minHeight: 48,
-                borderRadius: 10,
+                minWidth: 44,
+                minHeight: 44,
+                borderRadius: 12,
                 border: `1.5px solid ${colors.borderStrong}`,
                 background: colors.white,
-                fontSize: 20,
+                fontSize: 22,
                 fontWeight: 700,
                 cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
               }}
             >
               −
@@ -236,7 +366,7 @@ export default function AddMedicineScreen({
               value={durationDays}
               onChange={(event) => setDurationDays(event.target.value)}
               placeholder="e.g. 30"
-              style={{ ...inputStyle, textAlign: "center" }}
+              style={{ ...inputStyle, textAlign: "center", fontSize: 20, fontWeight: 700 }}
             />
             <button
               type="button"
@@ -245,61 +375,129 @@ export default function AddMedicineScreen({
                   (Number(prev || 30) + 5).toString()
                 )
               }
+              aria-label="Increase duration"
               style={{
-                minWidth: 48,
-                minHeight: 48,
-                borderRadius: 10,
+                minWidth: 44,
+                minHeight: 44,
+                borderRadius: 12,
                 border: `1.5px solid ${colors.borderStrong}`,
                 background: colors.white,
-                fontSize: 20,
+                fontSize: 22,
                 fontWeight: 700,
                 cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
               }}
             >
               +
             </button>
           </div>
-          <p style={{ ...typography.supporting, color: colors.textSecondary, margin: "6px 0 0", fontSize: 13 }}>
-            Total duration of this prescription course.
-          </p>
+          <p style={helperStyle}>Total duration of this prescription course.</p>
         </div>
 
-        {/* 5. Starting Stock */}
+        {/* 5. Starting Stock with Stepper and direct typing */}
         <div>
           <label htmlFor="starting-stock" style={labelStyle}>
             Starting Stock (tablets)
           </label>
-          <input
-            id="starting-stock"
-            type="number"
-            min="1"
-            step="1"
-            inputMode="numeric"
-            value={startingStock}
-            onChange={(event) => setStartingStock(event.target.value)}
-            placeholder="e.g. 60"
-            style={inputStyle}
-          />
-          <p style={{ ...typography.supporting, color: colors.textSecondary, margin: "6px 0 0", fontSize: 13 }}>
-            We'll show a Refill soon reminder when 3 days or less remain.
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <button
+              type="button"
+              onClick={() =>
+                setStartingStock((prev) =>
+                  Math.max(1, Number(prev || 30) - 10).toString()
+                )
+              }
+              aria-label="Decrease stock"
+              style={{
+                minWidth: 44,
+                minHeight: 44,
+                borderRadius: 12,
+                border: `1.5px solid ${colors.borderStrong}`,
+                background: colors.white,
+                fontSize: 22,
+                fontWeight: 700,
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              −
+            </button>
+            <input
+              id="starting-stock"
+              type="number"
+              min="1"
+              step="1"
+              inputMode="numeric"
+              value={startingStock}
+              onChange={(event) => setStartingStock(event.target.value)}
+              placeholder="e.g. 60"
+              style={{ ...inputStyle, textAlign: "center", fontSize: 20, fontWeight: 700 }}
+            />
+            <button
+              type="button"
+              onClick={() =>
+                setStartingStock((prev) =>
+                  (Number(prev || 30) + 10).toString()
+                )
+              }
+              aria-label="Increase stock"
+              style={{
+                minWidth: 44,
+                minHeight: 44,
+                borderRadius: 12,
+                border: `1.5px solid ${colors.borderStrong}`,
+                background: colors.white,
+                fontSize: 22,
+                fontWeight: 700,
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              +
+            </button>
+          </div>
+          <p style={helperStyle}>
+            We'll show a Refill soon reminder when 3 days or less of stock remain.
           </p>
         </div>
 
-        {hasError && <InlineError />}
+        {errorMessage && (
+          <div
+            style={{
+              background: colors.dangerLight,
+              color: colors.danger,
+              padding: 14,
+              borderRadius: 12,
+              ...typography.bodyMedium,
+              fontWeight: 600,
+              border: `1px solid ${colors.danger}`,
+            }}
+          >
+            {errorMessage}
+          </div>
+        )}
 
-        <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
+        {/* Large Save button always visible at the bottom, not hidden behind nav/keyboard */}
+        <div style={{ display: "flex", gap: 12, marginTop: 16, position: "sticky", bottom: 0, background: colors.background, paddingTop: 12, paddingBottom: 16, zIndex: 10 }}>
           <button
             type="button"
             onClick={onCancel}
             style={{
               flex: 1,
-              minHeight: 52,
-              padding: "12px 16px",
+              minHeight: 56,
+              padding: "14px 16px",
               border: `1.5px solid ${colors.borderStrong}`,
-              borderRadius: spacing.buttonRadius || 10,
+              borderRadius: 14,
               background: colors.white,
               color: colors.textPrimary,
               ...typography.button,
+              fontSize: 17,
               cursor: "pointer",
             }}
           >
@@ -309,14 +507,17 @@ export default function AddMedicineScreen({
             type="submit"
             style={{
               flex: 1,
-              minHeight: 52,
-              padding: "12px 16px",
+              minHeight: 56,
+              padding: "14px 16px",
               border: "none",
-              borderRadius: spacing.buttonRadius || 10,
+              borderRadius: 14,
               background: colors.primary,
               color: colors.white,
               ...typography.button,
+              fontSize: 17,
+              fontWeight: 700,
               cursor: "pointer",
+              boxShadow: "0 6px 16px rgba(8, 126, 128, 0.3)",
             }}
           >
             Save Medicine

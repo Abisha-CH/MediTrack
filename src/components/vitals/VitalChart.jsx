@@ -2,13 +2,13 @@ import { colors } from "../../theme/colors";
 import { typography } from "../../theme/typography";
 
 const CHART_WIDTH = 340;
-const CHART_HEIGHT = 210;
+const CHART_HEIGHT = 220;
 
 const PADDING = {
-  top: 20,
+  top: 24,
   right: 16,
   bottom: 38,
-  left: 38,
+  left: 42,
 };
 
 function getChartPoints(readings, key, minValue, maxValue) {
@@ -51,7 +51,7 @@ function ChartLine({ points, stroke, label }) {
         d={buildPath(points)}
         fill="none"
         stroke={stroke}
-        strokeWidth="3"
+        strokeWidth="3.5"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -60,10 +60,10 @@ function ChartLine({ points, stroke, label }) {
           <circle
             cx={point.x}
             cy={point.y}
-            r="5"
+            r="5.5"
             fill="#FFFFFF"
             stroke={stroke}
-            strokeWidth="2.5"
+            strokeWidth="3"
           />
           <title>
             {label}: {point.value}
@@ -86,11 +86,27 @@ function LegendItem({ color, label }) {
           backgroundColor: color,
         }}
       />
-      <span style={{ color: colors.textSecondary, ...typography.supporting }}>
+      <span style={{ color: colors.textSecondary, ...typography.supporting, fontSize: 13, fontWeight: 600 }}>
         {label}
       </span>
     </div>
   );
+}
+
+function getReadingStatus(type, reading) {
+  if (!reading) return null;
+  if (type === "bloodPressure") {
+    const sys = Number(reading.systolic);
+    const dia = Number(reading.diastolic);
+    if (sys < 120 && dia < 80) return { label: "In range", bg: colors.successLight, color: colors.success };
+    if (sys >= 140 || dia >= 90) return { label: "High", bg: colors.dangerLight, color: colors.danger };
+    return { label: "Elevated", bg: colors.warningLight, color: colors.warning };
+  } else {
+    const val = Number(reading.value);
+    if (val < 70) return { label: "Low", bg: colors.warningLight, color: colors.warning };
+    if (val <= 140) return { label: "In range", bg: colors.successLight, color: colors.success };
+    return { label: "High", bg: colors.dangerLight, color: colors.danger };
+  }
 }
 
 export default function VitalChart({ type, readings = [] }) {
@@ -99,6 +115,14 @@ export default function VitalChart({ type, readings = [] }) {
   const sortedReadings = [...readings]
     .sort((a, b) => new Date(a.recordedAt) - new Date(b.recordedAt))
     .slice(-7);
+
+  const latestReading = sortedReadings[sortedReadings.length - 1];
+  const status = getReadingStatus(type, latestReading);
+  const latestText = latestReading
+    ? isBloodPressure
+      ? `${latestReading.systolic} / ${latestReading.diastolic} mmHg`
+      : `${latestReading.value} mg/dL`
+    : "No readings yet";
 
   if (sortedReadings.length === 0) {
     return (
@@ -130,7 +154,16 @@ export default function VitalChart({ type, readings = [] }) {
   const midValue = Math.round((minValue + maxValue) / 2);
 
   const plotHeight = CHART_HEIGHT - PADDING.top - PADDING.bottom;
+  const plotWidth = CHART_WIDTH - PADDING.left - PADDING.right;
+  const range = Math.max(maxValue - minValue, 1);
   const yTicks = [maxValue, midValue, minValue];
+
+  const healthyLow = isBloodPressure ? 90 : 70;
+  const healthyHigh = isBloodPressure ? 120 : 140;
+  const yHealthyHigh = PADDING.top + ((maxValue - healthyHigh) / range) * plotHeight;
+  const yHealthyLow = PADDING.top + ((maxValue - healthyLow) / range) * plotHeight;
+  const bandY = Math.min(yHealthyHigh, yHealthyLow);
+  const bandHeight = Math.abs(yHealthyLow - yHealthyHigh);
 
   const primaryPoints = isBloodPressure
     ? getChartPoints(sortedReadings, "systolic", minValue, maxValue)
@@ -141,13 +174,49 @@ export default function VitalChart({ type, readings = [] }) {
     : [];
 
   return (
-    <div>
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      {/* Latest value and status badge at the top of the chart */}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          background: colors.background,
+          padding: "10px 14px",
+          borderRadius: 12,
+          border: `1px solid ${colors.border}`,
+        }}
+      >
+        <div>
+          <span style={{ ...typography.supporting, color: colors.textSecondary, fontSize: 13, display: "block" }}>
+            Latest reading
+          </span>
+          <span style={{ ...typography.bodyMedium, color: colors.textPrimary, fontWeight: 700, fontSize: 17 }}>
+            {latestText}
+          </span>
+        </div>
+        {status && (
+          <span
+            style={{
+              padding: "4px 12px",
+              borderRadius: 20,
+              backgroundColor: status.bg,
+              color: status.color,
+              ...typography.supporting,
+              fontSize: 14,
+              fontWeight: 700,
+            }}
+          >
+            {status.label}
+          </span>
+        )}
+      </div>
+
       <div
         style={{
           display: "flex",
           alignItems: "center",
           gap: 16,
-          marginBottom: 12,
         }}
       >
         {isBloodPressure ? (
@@ -170,10 +239,21 @@ export default function VitalChart({ type, readings = [] }) {
             : "Blood sugar trend chart for latest 7 readings"
         }
       >
+        {/* Faint shaded band showing healthy range */}
+        <rect
+          x={PADDING.left}
+          y={Math.max(PADDING.top, bandY)}
+          width={plotWidth}
+          height={Math.min(plotHeight, bandHeight)}
+          fill={colors.primaryLight}
+          opacity="0.5"
+          rx="4"
+        />
+
         {yTicks.map((tick) => {
           const y =
             PADDING.top +
-            ((maxValue - tick) / Math.max(maxValue - minValue, 1)) * plotHeight;
+            ((maxValue - tick) / range) * plotHeight;
           return (
             <g key={tick}>
               <line
@@ -188,7 +268,7 @@ export default function VitalChart({ type, readings = [] }) {
                 x={PADDING.left - 8}
                 y={y + 4}
                 textAnchor="end"
-                fontSize="12"
+                fontSize="11"
                 fill={colors.textSecondary}
               >
                 {tick}
@@ -205,6 +285,7 @@ export default function VitalChart({ type, readings = [] }) {
             textAnchor="middle"
             fontSize="11"
             fill={colors.textSecondary}
+            fontWeight="600"
           >
             {formatDate(point.reading.recordedAt)}
           </text>

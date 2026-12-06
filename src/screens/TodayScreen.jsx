@@ -35,9 +35,17 @@ function createTodayDoses(medicines) {
 
 function getGreeting() {
   const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
+  if (hour < 12) return "Good morning, Margaret";
+  if (hour < 18) return "Good afternoon, Margaret";
+  return "Good evening, Margaret";
+}
+
+function getFormattedDate() {
+  return new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
 }
 
 export default function TodayScreen({
@@ -65,6 +73,7 @@ export default function TodayScreen({
   };
 
   const greeting = getGreeting();
+  const currentDate = getFormattedDate();
 
   const lowStockMedicines = useMemo(() => {
     return medicines.filter((m) => Number(m.estimatedRemainingDays) <= 3);
@@ -76,6 +85,7 @@ export default function TodayScreen({
     totalDoses === 0 ? 0 : Math.round((completedDoses / totalDoses) * 100);
 
   const nextDose = useMemo(() => doses.find((dose) => dose.status === "pending"), [doses]);
+  const allDone = totalDoses > 0 && completedDoses === totalDoses;
 
   const groupedDoses = useMemo(() => {
     const groups = {
@@ -99,9 +109,38 @@ export default function TodayScreen({
 
   return (
     <ScreenContainer>
+      {/* Soft orange banner at the top when a medicine is running low */}
+      {lowStockMedicines.length > 0 && (
+        <div
+          style={{
+            background: colors.warningLight,
+            border: `1.5px solid ${colors.warning}`,
+            borderRadius: 14,
+            padding: 14,
+            marginBottom: 20,
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            boxShadow: "0 2px 6px rgba(217, 119, 6, 0.1)",
+          }}
+        >
+          <span style={{ fontSize: 22 }} aria-hidden="true">⚠️</span>
+          <div style={{ flex: 1 }}>
+            <span style={{ ...typography.bodyMedium, fontWeight: 700, color: "#92400E", display: "block" }}>
+              Refill Warning
+            </span>
+            {lowStockMedicines.map((m) => (
+              <p key={m.id} style={{ ...typography.supporting, color: colors.textPrimary, margin: "2px 0 0", fontSize: 14 }}>
+                <strong>{m.name}</strong> is running low ({m.estimatedRemainingDays} {m.estimatedRemainingDays === 1 ? "day" : "days"} left). Refill soon.
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
+
       <AppHeader
         title={greeting}
-        subtitle="Here is your medicine schedule for today."
+        subtitle={currentDate}
       />
 
       {medicines.length === 0 ? (
@@ -112,127 +151,106 @@ export default function TodayScreen({
           onAction={onAddMedicine}
         />
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: spacing.sectionGap || 20 }}>
-          {lowStockMedicines.length > 0 && (
-            <div
-              style={{
-                background: colors.warningLight || "#FFF1D9",
-                border: `1.5px solid ${colors.warning || "#A65B08"}`,
-                borderRadius: 14,
-                padding: 14,
-                display: "flex",
-                flexDirection: "column",
-                gap: 4,
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontSize: 18 }}>⚠️</span>
-                <span style={{ ...typography.bodyMedium, fontWeight: 700, color: colors.warning || "#A65B08" }}>
-                  Refill Alert
-                </span>
-              </div>
-              {lowStockMedicines.map((m) => (
-                <p key={m.id} style={{ ...typography.supporting, color: colors.textPrimary, margin: "2px 0 0" }}>
-                  <strong>{m.name}</strong> has {m.estimatedRemainingDays} {m.estimatedRemainingDays === 1 ? "day" : "days"} of stock left.
-                </p>
-              ))}
-            </div>
-          )}
-
+        <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+          {/* ONE Hero Card: Dark teal with white text */}
           <section
-            aria-label="Daily adherence and next dose"
+            aria-label="Daily Adherence and Next Dose Hero Card"
             style={{
-              background: colors.surface,
-              border: `2px solid ${colors.primary}`,
-              borderRadius: 16,
-              padding: 20,
-              boxShadow: "0 4px 12px rgba(8, 126, 128, 0.08)",
+              background: colors.primaryDark,
+              color: colors.white,
+              borderRadius: 20,
+              padding: 24,
+              boxShadow: "0 10px 25px rgba(5, 79, 82, 0.25)",
               display: "flex",
               flexDirection: "column",
-              gap: 16,
+              gap: 20,
             }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <div>
-                <span style={{ ...typography.supporting, color: colors.primaryDark, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>
-                  Daily Adherence
+                <span style={{ ...typography.supporting, color: "#99F6E4", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.8, fontSize: 13 }}>
+                  Today's Progress
                 </span>
-                <h2 style={{ ...typography.screenTitle, color: colors.textPrimary, margin: "4px 0 0", fontSize: 24 }}>
-                  {completedDoses} of {totalDoses} doses completed
+                <h2 style={{ ...typography.screenTitle, color: colors.white, margin: "4px 0 0", fontSize: 26, fontFamily: 'Georgia, serif' }}>
+                  {completedDoses} of {totalDoses} taken
                 </h2>
               </div>
+              {/* Circular progress ring */}
               <div
                 style={{
-                  width: 56,
-                  height: 56,
+                  width: 64,
+                  height: 64,
                   borderRadius: "50%",
-                  background: colors.primaryLight,
-                  color: colors.primaryDark,
+                  background: "rgba(255, 255, 255, 0.15)",
+                  border: "3px solid #2DD4BF",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   ...typography.bodyMedium,
                   fontWeight: 800,
                   fontSize: 16,
+                  color: colors.white,
                 }}
               >
                 {adherencePercent}%
               </div>
             </div>
 
-            <div
-              style={{
-                width: "100%",
-                height: 8,
-                borderRadius: 99,
-                background: colors.skippedLight,
-                overflow: "hidden",
-              }}
-            >
-              <div
-                style={{
-                  width: `${adherencePercent}%`,
-                  height: "100%",
-                  borderRadius: 99,
-                  background: colors.primary,
-                  transition: "width 0.3s ease",
-                }}
-              />
-            </div>
-
-            <div style={{ borderTop: `1px solid ${colors.border}`, paddingTop: 14 }}>
-              <span style={{ ...typography.supporting, color: colors.textSecondary, fontWeight: 600, fontSize: 13, textTransform: "uppercase" }}>
+            <div style={{ borderTop: "1px solid rgba(255, 255, 255, 0.2)", paddingTop: 16 }}>
+              <span style={{ ...typography.supporting, color: "#99F6E4", fontWeight: 700, fontSize: 13, textTransform: "uppercase", letterSpacing: 0.5 }}>
                 Next Dose
               </span>
-              {nextDose ? (
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6, gap: 10 }}>
+              {allDone ? (
+                <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ fontSize: 22 }}>✨</span>
+                  <p style={{ ...typography.bodyMedium, color: colors.white, margin: 0, fontWeight: 700, fontSize: 18 }}>
+                    All clear! You've taken all your medicines today.
+                  </p>
+                </div>
+              ) : nextDose ? (
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, gap: 12 }}>
                   <div>
-                    <h3 style={{ ...typography.cardTitle, color: colors.textPrimary, margin: 0, fontSize: 18 }}>
-                      {nextDose.medicineName} · <span style={{ color: colors.primary }}>{nextDose.scheduledTime}</span>
+                    <h3 style={{ ...typography.cardTitle, color: colors.white, margin: 0, fontSize: 19 }}>
+                      {nextDose.medicineName}
                     </h3>
-                    <p style={{ ...typography.supporting, color: colors.textSecondary, margin: "2px 0 0" }}>
-                      {nextDose.dose}
+                    <p style={{ ...typography.supporting, color: "#E6F4F3", margin: "2px 0 0", fontSize: 15 }}>
+                      {nextDose.dose} · <strong style={{ color: "#5eead4" }}>{nextDose.scheduledTime}</strong>
                     </p>
                   </div>
-                  <div style={{ display: "flex", gap: 8 }}>
-                    <PrimaryButton
+                  <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+                    <button
+                      type="button"
                       onClick={() => updateStatus(nextDose, "taken")}
-                      style={{ minHeight: 44, padding: "8px 14px", fontSize: 15 }}
+                      style={{
+                        minHeight: 48,
+                        minWidth: 90,
+                        padding: "10px 18px",
+                        border: 0,
+                        borderRadius: 12,
+                        background: "#FFFFFF",
+                        color: colors.primaryDark,
+                        ...typography.button,
+                        fontSize: 16,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        boxShadow: "0 4px 10px rgba(0,0,0,0.1)",
+                      }}
                     >
                       ✓ Take
-                    </PrimaryButton>
+                    </button>
                     <button
                       type="button"
                       onClick={() => updateStatus(nextDose, "skipped")}
                       style={{
-                        minHeight: 44,
-                        padding: "8px 12px",
-                        border: `1.5px solid ${colors.borderStrong}`,
-                        borderRadius: 10,
-                        background: colors.white,
-                        color: colors.skipped,
+                        minHeight: 48,
+                        padding: "10px 14px",
+                        border: "1.5px solid rgba(255, 255, 255, 0.4)",
+                        borderRadius: 12,
+                        background: "transparent",
+                        color: colors.white,
                         ...typography.button,
                         fontSize: 15,
+                        fontWeight: 600,
                         cursor: "pointer",
                       }}
                     >
@@ -240,142 +258,134 @@ export default function TodayScreen({
                     </button>
                   </div>
                 </div>
-              ) : (
-                <p style={{ ...typography.bodyMedium, color: colors.success, margin: "6px 0 0", fontWeight: 700 }}>
-                  ✓ All doses for today are completed! Great job.
-                </p>
-              )}
+              ) : null}
             </div>
           </section>
 
+          {/* Schedule Grouped by Time of Day */}
           <section>
-            <h2 style={{ ...typography.sectionTitle, color: colors.textPrimary, margin: "0 0 14px", fontSize: 20 }}>
+            <h2 style={{ ...typography.sectionTitle, fontFamily: 'Georgia, serif', color: colors.textPrimary, margin: "0 0 16px", fontSize: 22 }}>
               Schedule by Time
             </h2>
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               {groupedDoses.map(([periodKey, group]) => {
                 const isUpcomingGroup = group.doses.some((d) => d.status === "pending");
+                const isAllFinishedInGroup = group.doses.every((d) => d.status !== "pending");
+
                 return (
                   <div
                     key={periodKey}
                     style={{
                       background: colors.surface,
                       border: `1px solid ${colors.border}`,
-                      borderRadius: 14,
-                      padding: 14,
+                      borderRadius: 16,
+                      padding: 16,
+                      opacity: isAllFinishedInGroup ? 0.75 : 1,
+                      boxShadow: "0 2px 8px rgba(28, 45, 55, 0.04)",
                       display: "flex",
                       flexDirection: "column",
-                      gap: 10,
+                      gap: 12,
                     }}
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <h3 style={{ ...typography.bodyMedium, fontWeight: 700, color: colors.textPrimary, margin: 0, textTransform: "capitalize" }}>
+                      <h3 style={{ ...typography.bodyMedium, fontWeight: 700, color: colors.textPrimary, margin: 0, fontSize: 17, textTransform: "capitalize" }}>
                         {isUpcomingGroup ? "Up next · " : "Earlier · "}
                         {group.label}
                       </h3>
-                      <span style={{ ...typography.supporting, color: colors.textSecondary, fontSize: 13 }}>
+                      <span style={{ ...typography.supporting, color: colors.textSecondary, fontSize: 14, fontWeight: 600 }}>
                         {group.doses.filter((d) => d.status === "taken").length} / {group.doses.length} taken
                       </span>
                     </div>
 
-                    <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 4 }}>
-                      {group.doses.map((dose) => (
-                        <div
-                          key={dose.id}
-                          style={{
-                            padding: 10,
-                            borderRadius: 10,
-                            background: dose.status !== "pending" ? colors.background : colors.white,
-                            border: `1px solid ${colors.border}`,
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            gap: 10,
-                          }}
-                        >
-                          <div style={{ minWidth: 0 }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                              <span style={{ ...typography.bodyMedium, fontWeight: 700, color: colors.textPrimary }}>
-                                {dose.medicineName}
-                              </span>
-                              <span style={{ ...typography.supporting, color: colors.textSecondary, fontSize: 13 }}>
-                                {dose.scheduledTime}
-                              </span>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                      {group.doses.map((dose) => {
+                        const isPending = dose.status === "pending";
+                        return (
+                          <div
+                            key={dose.id}
+                            style={{
+                              padding: 14,
+                              borderRadius: 12,
+                              background: isPending ? colors.white : colors.background,
+                              border: `1px solid ${colors.border}`,
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 12,
+                            }}
+                          >
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                                <span style={{ ...typography.bodyMedium, fontWeight: 700, color: colors.textPrimary, fontSize: 17 }}>
+                                  {dose.medicineName}
+                                </span>
+                                <span style={{ ...typography.supporting, color: colors.primary, fontWeight: 600, fontSize: 14 }}>
+                                  {dose.scheduledTime}
+                                </span>
+                              </div>
+                              <p style={{ ...typography.supporting, color: colors.textSecondary, margin: "3px 0 0", fontSize: 14 }}>
+                                {dose.dose}
+                              </p>
                             </div>
-                            <p style={{ ...typography.supporting, color: colors.textSecondary, margin: "2px 0 0", fontSize: 13 }}>
-                              {dose.dose}
-                            </p>
-                          </div>
 
-                          {dose.status === "pending" ? (
-                            <div style={{ display: "flex", gap: 6 }}>
-                              <button
-                                type="button"
-                                onClick={() => updateStatus(dose, "taken")}
-                                style={{
-                                  minHeight: 38,
-                                  padding: "6px 10px",
-                                  border: 0,
-                                  borderRadius: 8,
-                                  background: colors.primary,
-                                  color: colors.white,
-                                  ...typography.supporting,
-                                  fontSize: 13,
-                                  fontWeight: 700,
-                                  cursor: "pointer",
-                                }}
-                              >
-                                Take
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => updateStatus(dose, "skipped")}
-                                style={{
-                                  minHeight: 38,
-                                  padding: "6px 10px",
-                                  border: `1.5px solid ${colors.borderStrong}`,
-                                  borderRadius: 8,
-                                  background: colors.white,
-                                  color: colors.skipped,
-                                  ...typography.supporting,
-                                  fontSize: 13,
-                                  fontWeight: 600,
-                                  cursor: "pointer",
-                                }}
-                              >
-                                Skip
-                              </button>
-                            </div>
-                          ) : (
-                            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                              <StatusBadge status={dose.status} />
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateStatus(
-                                    dose,
-                                    dose.previousStatus || "pending"
-                                  )
-                                }
-                                style={{
-                                  minHeight: 36,
-                                  padding: "4px 10px",
-                                  border: `1px solid ${colors.border}`,
-                                  borderRadius: 8,
-                                  background: colors.white,
-                                  color: colors.primary,
-                                  ...typography.supporting,
-                                  fontSize: 13,
-                                  fontWeight: 600,
-                                  cursor: "pointer",
-                                }}
-                              >
-                                Undo
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      ))}
+                            {isPending ? (
+                              <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+                                <PrimaryButton
+                                  onClick={() => updateStatus(dose, "taken")}
+                                  style={{ minHeight: 44, padding: "8px 16px", fontSize: 15 }}
+                                >
+                                  Take
+                                </PrimaryButton>
+                                <button
+                                  type="button"
+                                  onClick={() => updateStatus(dose, "skipped")}
+                                  style={{
+                                    minHeight: 44,
+                                    padding: "8px 12px",
+                                    border: `1.5px solid ${colors.borderStrong}`,
+                                    borderRadius: 10,
+                                    background: colors.white,
+                                    color: colors.skipped,
+                                    ...typography.button,
+                                    fontSize: 14,
+                                    fontWeight: 600,
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  Skip
+                                </button>
+                              </div>
+                            ) : (
+                              <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
+                                <StatusBadge status={dose.status} />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    updateStatus(
+                                      dose,
+                                      dose.previousStatus || "pending"
+                                    )
+                                  }
+                                  style={{
+                                    minHeight: 40,
+                                    padding: "6px 12px",
+                                    border: `1.5px solid ${colors.borderStrong}`,
+                                    borderRadius: 10,
+                                    background: colors.white,
+                                    color: colors.primary,
+                                    ...typography.supporting,
+                                    fontSize: 14,
+                                    fontWeight: 600,
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  Undo
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 );

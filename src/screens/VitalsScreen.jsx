@@ -48,13 +48,6 @@ export default function VitalsScreen({
     (a, b) => new Date(b.recordedAt) - new Date(a.recordedAt)
   );
 
-  const latestReading = sortedNewestFirst[0];
-  const latestText = latestReading
-    ? isBloodPressure
-      ? `${latestReading.systolic} / ${latestReading.diastolic} mmHg`
-      : `${latestReading.value} mg/dL`
-    : "No readings yet";
-
   const handleSaveReading = (newReading) => {
     if (isBloodPressure) {
       if (onSaveBp) {
@@ -83,7 +76,7 @@ export default function VitalsScreen({
         style={{
           display: "flex",
           flexDirection: "column",
-          gap: spacing.sectionGap || 20,
+          gap: 24,
         }}
       >
         {/* 1. Sugar / Blood Pressure Toggle */}
@@ -97,7 +90,7 @@ export default function VitalsScreen({
             padding: 6,
             backgroundColor: colors.white,
             border: `1px solid ${colors.border}`,
-            borderRadius: 14,
+            borderRadius: 16,
           }}
         >
           {[
@@ -113,13 +106,15 @@ export default function VitalsScreen({
                 aria-selected={selected}
                 onClick={() => setActiveType(tab.id)}
                 style={{
-                  minHeight: 48,
+                  minHeight: 52,
                   border: "none",
-                  borderRadius: 10,
+                  borderRadius: 12,
                   backgroundColor: selected ? colors.primary : "transparent",
                   color: selected ? colors.white : colors.textPrimary,
                   ...typography.button,
+                  fontSize: 16,
                   cursor: "pointer",
+                  fontWeight: selected ? 700 : 600,
                 }}
               >
                 {tab.label}
@@ -128,21 +123,23 @@ export default function VitalsScreen({
           })}
         </div>
 
-        {/* 2 & 3. Inline Numeric Entry Form + Save */}
+        {/* 2. Record New Reading */}
         <section
           style={{
-            padding: 16,
+            padding: 20,
             backgroundColor: colors.white,
             border: `1px solid ${colors.border}`,
-            borderRadius: 14,
+            borderRadius: 18,
+            boxShadow: "0 4px 12px rgba(28, 45, 55, 0.04)",
           }}
         >
           <h2
             style={{
               ...typography.cardTitle,
+              fontFamily: 'Georgia, serif',
               color: colors.textPrimary,
-              margin: "0 0 12px",
-              fontSize: 18,
+              margin: "0 0 16px",
+              fontSize: 20,
             }}
           >
             Record New Reading
@@ -150,67 +147,39 @@ export default function VitalsScreen({
           <VitalInput type={activeType} onSave={handleSaveReading} />
         </section>
 
-        {/* 4. Latest Readings Chart with Latest Reading Header */}
+        {/* 3. Latest Readings Chart with Status Badge at Top & Shaded Band */}
         <section
           style={{
-            padding: 16,
+            padding: 20,
             backgroundColor: colors.white,
             border: `1px solid ${colors.border}`,
-            borderRadius: 14,
+            borderRadius: 18,
+            boxShadow: "0 4px 12px rgba(28, 45, 55, 0.04)",
           }}
         >
-          <div
+          <h2
             style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "baseline",
-              marginBottom: 12,
+              ...typography.sectionTitle,
+              fontFamily: 'Georgia, serif',
+              color: colors.textPrimary,
+              margin: "0 0 16px",
+              fontSize: 20,
             }}
           >
-            <h2
-              style={{
-                ...typography.sectionTitle,
-                color: colors.textPrimary,
-                margin: 0,
-                fontSize: 19,
-              }}
-            >
-              Latest 7 Readings
-            </h2>
-            <span
-              style={{
-                ...typography.supporting,
-                color: colors.primaryDark,
-                fontWeight: 700,
-                fontSize: 14,
-              }}
-            >
-              Latest · {latestText}
-            </span>
-          </div>
+            Latest 7 Readings Trend
+          </h2>
           <VitalChart type={activeType} readings={currentReadings} />
-          <p
-            style={{
-              ...typography.supporting,
-              color: colors.textSecondary,
-              fontSize: 12,
-              margin: "12px 0 0",
-              fontStyle: "italic",
-            }}
-          >
-            Illustrative data only. General reference information, not personal
-            medical targets.
-          </p>
         </section>
 
-        {/* 5. Older Readings / Recent History */}
+        {/* 4. Older Readings / Compact Tidy List */}
         <section>
           <h2
             style={{
               ...typography.sectionTitle,
+              fontFamily: 'Georgia, serif',
               color: colors.textPrimary,
-              margin: "0 0 10px",
-              fontSize: 19,
+              margin: "0 0 12px",
+              fontSize: 20,
             }}
           >
             Older Readings
@@ -222,7 +191,7 @@ export default function VitalsScreen({
                 padding: 20,
                 backgroundColor: colors.white,
                 border: `1px solid ${colors.border}`,
-                borderRadius: 14,
+                borderRadius: 16,
                 color: colors.textSecondary,
                 textAlign: "center",
                 ...typography.body,
@@ -233,10 +202,11 @@ export default function VitalsScreen({
           ) : (
             <div
               style={{
-                padding: "0 14px",
+                padding: "4px 16px",
                 backgroundColor: colors.white,
                 border: `1px solid ${colors.border}`,
-                borderRadius: 14,
+                borderRadius: 16,
+                boxShadow: "0 2px 8px rgba(28, 45, 55, 0.03)",
               }}
             >
               {sortedNewestFirst.map((item, idx) => (
@@ -246,7 +216,7 @@ export default function VitalsScreen({
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
-                    padding: "14px 0",
+                    padding: "16px 0",
                     borderBottom:
                       idx === sortedNewestFirst.length - 1
                         ? "none"
@@ -258,6 +228,7 @@ export default function VitalsScreen({
                       ...typography.bodyMedium,
                       fontWeight: 700,
                       color: colors.textPrimary,
+                      fontSize: 17,
                     }}
                   >
                     {isBloodPressure
@@ -269,6 +240,7 @@ export default function VitalsScreen({
                     style={{
                       ...typography.supporting,
                       color: colors.textSecondary,
+                      fontSize: 15,
                     }}
                   >
                     {formatReadingDate(item.recordedAt)}
