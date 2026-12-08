@@ -1,253 +1,363 @@
 import React, { useState } from "react";
-import { View, Text, TextInput, Pressable, StyleSheet } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import { mockSugarReadings, mockBloodPressureReadings } from "../data/mockData";
 import { colors } from "../theme/colors";
+import { spacing } from "../theme/spacing";
 import { typography } from "../theme/typography";
+
 import ScreenContainer from "../components/common/ScreenContainer";
 import AppHeader from "../components/common/AppHeader";
-import { mockSugarReadings, mockBloodPressureReadings } from "../data/mockData";
+import VitalInput from "../components/vitals/VitalInput";
+import VitalChart from "../components/vitals/VitalChart";
+import MedicalDisclaimer from "../components/common/MedicalDisclaimer";
 
-export default function VitalsScreen() {
+function formatReadingDate(isoString) {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function formatContextLabel(ctx) {
+  if (!ctx) return "";
+  if (ctx === "fasting") return "Fasting";
+  if (ctx === "afterMeal") return "After meal";
+  if (ctx === "bedtime") return "Bedtime";
+  return ctx;
+}
+
+export default function VitalsScreen({
+  sugarReadings: propSugarReadings,
+  bpReadings: propBpReadings,
+  onSaveReading,
+}) {
   const [activeType, setActiveType] = useState("sugar");
-  const [readingInput, setReadingInput] = useState("");
-  const [systolicInput, setSystolicInput] = useState("");
-  const [diastolicInput, setDiastolicInput] = useState("");
+  const [localSugar, setLocalSugar] = useState(mockSugarReadings || []);
+  const [localBp, setLocalBp] = useState(mockBloodPressureReadings || []);
 
-  const isBP = activeType === "bloodPressure";
-  const readings = isBP ? mockBloodPressureReadings : mockSugarReadings;
-  const latest = readings[readings.length - 1];
+  // Dev-only toggle for empty state testing
+  const [forceEmpty, setForceEmpty] = useState(false);
+
+  const sugarReadings = propSugarReadings || localSugar;
+  const bpReadings = propBpReadings || localBp;
+
+  const isBloodPressure = activeType === "bloodPressure";
+  const rawReadings = isBloodPressure ? bpReadings : sugarReadings;
+  const currentReadings = forceEmpty ? [] : rawReadings;
+
+  const sortedNewestFirst = [...currentReadings].sort(
+    (a, b) => new Date(b.recordedAt) - new Date(a.recordedAt)
+  );
+
+  const handleSave = (newReading) => {
+    if (onSaveReading) {
+      return onSaveReading(newReading, activeType);
+    }
+    if (isBloodPressure) {
+      setLocalBp((prev) => [newReading, ...prev]);
+    } else {
+      setLocalSugar((prev) => [newReading, ...prev]);
+    }
+    return true;
+  };
+
+  // Latest reading
+  const latestReading = sortedNewestFirst.length > 0 ? sortedNewestFirst[0] : null;
+
+  // 7-reading average calculation
+  const recent7 = sortedNewestFirst.slice(0, 7);
+  let averageDisplay = "—";
+  if (recent7.length > 0) {
+    if (isBloodPressure) {
+      const avgSys = Math.round(recent7.reduce((acc, r) => acc + Number(r.systolic), 0) / recent7.length);
+      const avgDia = Math.round(recent7.reduce((acc, r) => acc + Number(r.diastolic), 0) / recent7.length);
+      averageDisplay = `${avgSys} / ${avgDia} mmHg`;
+    } else {
+      const avgVal = Math.round(recent7.reduce((acc, r) => acc + Number(r.value), 0) / recent7.length);
+      averageDisplay = `${avgVal} mg/dL`;
+    }
+  }
 
   return (
     <ScreenContainer>
       <AppHeader
         title="Vitals"
-        subtitle="Log and track your blood sugar and blood pressure"
+        subtitle="Blood sugar and blood pressure records"
       />
 
-      <View style={{ gap: 24 }}>
-        {/* Toggle */}
-        <View style={styles.toggleRow}>
+      <View style={{ gap: 20 }}>
+        {/* Segmented Toggle: Blood Sugar / Blood Pressure */}
+        <View accessibilityRole="tablist" style={styles.toggleContainer}>
           {[
             { id: "sugar", label: "Blood Sugar" },
             { id: "bloodPressure", label: "Blood Pressure" },
           ].map((tab) => {
             const selected = activeType === tab.id;
             return (
-              <Pressable
+              <TouchableOpacity
                 key={tab.id}
-                style={[styles.toggleBtn, selected && styles.toggleBtnSelected]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
                 onPress={() => setActiveType(tab.id)}
+                style={[
+                  styles.toggleButton,
+                  selected && styles.activeToggleButton,
+                ]}
               >
-                <Text style={[styles.toggleText, selected && styles.toggleTextSelected]}>
+                <Text
+                  style={[
+                    styles.toggleButtonText,
+                    selected && styles.activeToggleButtonText,
+                  ]}
+                >
                   {tab.label}
                 </Text>
-              </Pressable>
+              </TouchableOpacity>
             );
           })}
         </View>
 
-        {/* Input Form */}
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Record New Reading</Text>
-          {isBP ? (
-            <View style={{ flexDirection: "row", gap: 12 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.inputLabel}>Systolic</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="120"
-                  placeholderTextColor={colors.textMuted}
-                  keyboardDataType="numeric"
-                  value={systolicInput}
-                  onChangeText={setSystolicInput}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.inputLabel}>Diastolic</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="80"
-                  placeholderTextColor={colors.textMuted}
-                  keyboardDataType="numeric"
-                  value={diastolicInput}
-                  onChangeText={setDiastolicInput}
-                />
-              </View>
-            </View>
-          ) : (
-            <View>
-              <Text style={styles.inputLabel}>Blood Sugar Reading</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="112"
-                placeholderTextColor={colors.textMuted}
-                keyboardDataType="numeric"
-                value={readingInput}
-                onChangeText={setReadingInput}
-              />
-            </View>
+        {/* Two Summary Cards: Latest & 7-reading average */}
+        <View style={styles.summaryCardsRow}>
+          <View style={styles.summaryCard}>
+            <Text style={styles.summaryCardLabel}>Latest</Text>
+            <Text style={styles.summaryCardValue}>
+              {latestReading
+                ? isBloodPressure
+                  ? `${latestReading.systolic}/${latestReading.diastolic}`
+                  : `${latestReading.value}`
+                : "—"}
+            </Text>
+            <Text style={styles.summaryCardUnit}>
+              {latestReading ? (isBloodPressure ? "mmHg" : "mg/dL") : "No data"}
+            </Text>
+          </View>
+
+          <View style={styles.summaryCard}>
+            <Text style={styles.summaryCardLabel}>7-Reading Average</Text>
+            <Text style={styles.summaryCardValue}>{averageDisplay}</Text>
+            <Text style={styles.summaryCardUnit}>
+              {recent7.length > 0 ? `Based on ${recent7.length} readings` : "No data"}
+            </Text>
+          </View>
+        </View>
+
+        {/* 7-Reading Trend Card with SVG */}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>7-Reading Trend</Text>
+          <VitalChart type={activeType} readings={currentReadings} />
+        </View>
+
+        {/* Log Reading Card */}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Log reading</Text>
+          <VitalInput type={activeType} onSave={handleSave} />
+        </View>
+
+        {/* Recent and Older Readings List */}
+        <View style={styles.card}>
+          <View style={styles.listHeaderRow}>
+            <Text style={styles.cardTitle}>Recent readings</Text>
+            <Text style={styles.countBadgeText}>
+              {sortedNewestFirst.length} saved
+            </Text>
+          </View>
+
+          {/* Dev-only toggle for empty state */}
+          {__DEV__ && (
+            <TouchableOpacity
+              onPress={() => setForceEmpty(!forceEmpty)}
+              style={styles.devToggle}
+            >
+              <Text style={styles.devToggleText}>
+                [DEV] Toggle Empty State: {forceEmpty ? "ON" : "OFF"}
+              </Text>
+            </TouchableOpacity>
           )}
 
-          <Pressable style={styles.saveBtn}>
-            <Text style={styles.saveBtnText}>Save Reading</Text>
-          </Pressable>
-        </View>
-
-        {/* Latest reading box */}
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Latest 7 Readings Trend</Text>
-          <View style={styles.latestBox}>
-            <View>
-              <Text style={styles.latestSub}>Latest reading</Text>
-              <Text style={styles.latestValue}>
-                {isBP ? `${latest.systolic} / ${latest.diastolic} mmHg` : `${latest.value} mg/dL`}
-              </Text>
+          {sortedNewestFirst.length === 0 ? (
+            <View style={styles.emptyStateBox}>
+              <Text style={styles.emptyStateText}>No readings yet</Text>
             </View>
-          </View>
-
-          {/* Simple placeholder trend chart view */}
-          <View style={styles.chartPlaceholder}>
-            {readings.map((r, i) => {
-              const val = isBP ? r.systolic : r.value;
-              return (
-                <View key={r.id} style={styles.chartBarCol}>
-                  <Text style={{ fontSize: 11, color: colors.textSecondary }}>{val}</Text>
-                  <View style={[styles.chartBar, { height: Math.min(100, val * 0.6) }]} />
-                  <Text style={{ fontSize: 10, color: colors.textSecondary }}>
-                    {new Date(r.recordedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
+          ) : (
+            <View style={styles.readingsList}>
+              {sortedNewestFirst.map((item, index) => {
+                const ctxLabel = formatContextLabel(item.context);
+                return (
+                  <View
+                    key={item.id || index}
+                    style={[
+                      styles.readingRow,
+                      index === sortedNewestFirst.length - 1 && styles.lastRow,
+                    ]}
+                  >
+                    <View>
+                      <Text style={styles.readingDate}>
+                        {formatReadingDate(item.recordedAt)}
+                      </Text>
+                      {ctxLabel ? (
+                        <Text style={styles.readingContext}>{ctxLabel}</Text>
+                      ) : null}
+                    </View>
+                    <Text style={styles.readingVal}>
+                      {isBloodPressure
+                        ? `${item.systolic} / ${item.diastolic} mmHg`
+                        : `${item.value} mg/dL`}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          )}
         </View>
 
-        {/* Older Readings */}
-        <View>
-          <Text style={styles.sectionTitle}>Older Readings</Text>
-          <View style={styles.olderList}>
-            {readings.slice().reverse().map((item, idx) => (
-              <View
-                key={item.id}
-                style={[
-                  styles.olderRow,
-                  idx === readings.length - 1 && { borderBottomWidth: 0 },
-                ]}
-              >
-                <Text style={styles.olderVal}>
-                  {isBP ? `${item.systolic} / ${item.diastolic} mmHg` : `${item.value} mg/dL`}
-                </Text>
-                <Text style={styles.olderDate}>
-                  {new Date(item.recordedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
+        <MedicalDisclaimer />
       </View>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  toggleRow: {
+  toggleContainer: {
     flexDirection: "row",
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 16,
-    padding: 6,
     gap: 8,
-  },
-  toggleBtn: {
-    flex: 1,
-    minHeight: 52,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  toggleBtnSelected: { backgroundColor: colors.primary },
-  toggleText: { ...typography.button, color: colors.textPrimary, fontSize: 16, fontWeight: "600" },
-  toggleTextSelected: { color: colors.white },
-  sectionCard: {
+    padding: 6,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 18,
-    padding: 20,
-    gap: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
+    borderColor: colors.borderLight,
+    borderRadius: 16,
   },
-  sectionTitle: { ...typography.cardTitle, color: colors.textPrimary, fontSize: 20 },
-  inputLabel: { ...typography.bodyMedium, fontWeight: "700", color: colors.textPrimary, marginBottom: 8 },
-  input: {
-    minHeight: 56,
-    borderWidth: 1.5,
-    borderColor: colors.borderStrong,
+  toggleButton: {
+    flex: 1,
+    minHeight: 46,
     borderRadius: 12,
-    backgroundColor: colors.white,
-    paddingHorizontal: 16,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  activeToggleButton: {
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primary + "33",
+  },
+  toggleButtonText: {
+    ...typography.button,
+    color: colors.textSecondary,
+    fontWeight: "600",
+    fontSize: 15,
+  },
+  activeToggleButtonText: {
+    color: colors.primaryDark,
+    fontWeight: "700",
+  },
+  summaryCardsRow: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  summaryCard: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    justifyContent: "space-between",
+  },
+  summaryCardLabel: {
+    ...typography.supporting,
+    color: colors.textSecondary,
+    fontWeight: "600",
+    marginBottom: 6,
+  },
+  summaryCardValue: {
+    ...typography.screenTitle,
+    color: colors.textPrimary,
     fontSize: 20,
     fontWeight: "700",
-    color: colors.textPrimary,
   },
-  saveBtn: {
-    minHeight: 56,
-    backgroundColor: colors.primary,
-    borderRadius: 14,
+  summaryCardUnit: {
+    ...typography.caption,
+    color: colors.textMuted,
+    marginTop: 4,
+  },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: 18,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    gap: 16,
+  },
+  cardTitle: {
+    ...typography.sectionTitle,
+    color: colors.textPrimary,
+    fontSize: 18,
+    fontWeight: "700",
+  },
+  listHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  countBadgeText: {
+    ...typography.supporting,
+    color: colors.textMuted,
+    fontWeight: "600",
+  },
+  devToggle: {
+    padding: 8,
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: 8,
+    alignSelf: "flex-start",
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  devToggleText: {
+    fontSize: 12,
+    color: colors.warning,
+    fontWeight: "700",
+  },
+  emptyStateBox: {
+    paddingVertical: 36,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 3,
   },
-  saveBtnText: { ...typography.button, color: colors.white },
-  latestBox: {
-    backgroundColor: colors.background,
-    padding: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
+  emptyStateText: {
+    ...typography.bodyMedium,
+    color: colors.textMuted,
+    textAlign: "center",
   },
-  latestSub: { ...typography.supporting, color: colors.textSecondary, fontSize: 13 },
-  latestValue: { ...typography.bodyMedium, color: colors.textPrimary, fontWeight: "700", fontSize: 18, marginTop: 2 },
-  chartPlaceholder: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-end",
-    height: 140,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+  readingsList: {
+    gap: 0,
   },
-  chartBarCol: { flex: 1, alignItems: "center", gap: 6 },
-  chartBar: { width: 24, backgroundColor: colors.primary, borderRadius: 6 },
-  olderList: {
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 4,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 4,
-    elevation: 1,
-  },
-  olderRow: {
+  readingRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 16,
+    paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: colors.borderLight,
   },
-  olderVal: { ...typography.bodyMedium, fontWeight: "700", color: colors.textPrimary, fontSize: 17 },
-  olderDate: { ...typography.supporting, color: colors.textSecondary, fontSize: 15 },
+  lastRow: {
+    borderBottomWidth: 0,
+  },
+  readingDate: {
+    ...typography.bodyMedium,
+    fontWeight: "600",
+    color: colors.textPrimary,
+  },
+  readingContext: {
+    ...typography.caption,
+    color: colors.textMuted,
+    marginTop: 2,
+  },
+  readingVal: {
+    ...typography.bodyMedium,
+    fontWeight: "700",
+    color: colors.textPrimary,
+    fontSize: 16,
+  },
 });
