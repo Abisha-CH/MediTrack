@@ -1,5 +1,3 @@
-// Static demonstration data only. Values are fictional and are not medical advice.
-
 export const mockMedicines = [
   {
     id: "med-001",
@@ -7,19 +5,20 @@ export const mockMedicines = [
     dose: "500 mg",
     schedule: [
       { id: "sch-001", period: "morning", time: "08:00 AM", label: "Morning" },
-      { id: "sch-002", period: "evening", time: "06:00 PM", label: "Evening" },
+      { id: "sch-002", period: "afternoon", time: "01:00 PM", label: "Afternoon" },
+      { id: "sch-003", period: "evening", time: "06:00 PM", label: "Evening" },
     ],
     durationDays: 30,
-    startingStock: 60,
+    startingStock: 90,
     remainingStock: 42,
-    estimatedRemainingDays: 21,
+    estimatedRemainingDays: 14,
   },
   {
     id: "med-002",
     name: "Vitamin D3",
     dose: "1000 IU",
     schedule: [
-      { id: "sch-003", period: "afternoon", time: "02:00 PM", label: "Afternoon" },
+      { id: "sch-004", period: "afternoon", time: "02:00 PM", label: "Afternoon" },
     ],
     durationDays: 30,
     startingStock: 30,
@@ -31,24 +30,12 @@ export const mockMedicines = [
     name: "Blood Pressure Medicine",
     dose: "5 mg",
     schedule: [
-      { id: "sch-004", period: "night", time: "09:00 PM", label: "Night" },
+      { id: "sch-005", period: "night", time: "09:00 PM", label: "Night" },
     ],
     durationDays: 30,
     startingStock: 30,
     remainingStock: 18,
     estimatedRemainingDays: 18,
-  },
-  {
-    id: "med-004",
-    name: "Calcium",
-    dose: "500 mg",
-    schedule: [
-      { id: "sch-005", period: "morning", time: "08:00 AM", label: "Morning" },
-    ],
-    durationDays: 30,
-    startingStock: 30,
-    remainingStock: 2,
-    estimatedRemainingDays: 2,
   },
 ];
 
@@ -80,33 +67,20 @@ export const mockDoseRecords = [
     date: "2026-12-04",
     status: "missed",
   },
-  {
-    id: "dose-004",
-    medicineId: "med-001",
-    medicineName: "Metformin",
-    dose: "500 mg",
-    scheduledTime: "08:00 AM",
-    date: "2026-12-04",
-    status: "taken",
-  },
 ];
 
 export const mockSugarReadings = [
-  { id: "sugar-001", value: 105, unit: "mg/dL", recordedAt: "2026-11-29" },
-  { id: "sugar-002", value: 112, unit: "mg/dL", recordedAt: "2026-11-30" },
-  { id: "sugar-003", value: 108, unit: "mg/dL", recordedAt: "2026-12-01" },
-  { id: "sugar-004", value: 118, unit: "mg/dL", recordedAt: "2026-12-02" },
-  { id: "sugar-005", value: 110, unit: "mg/dL", recordedAt: "2026-12-03" },
-  { id: "sugar-006", value: 115, unit: "mg/dL", recordedAt: "2026-12-04" },
-  { id: "sugar-007", value: 109, unit: "mg/dL", recordedAt: "2026-12-05" },
+  { id: "sugar-001", value: 105, unit: "mg/dL", recordedAt: "2026-12-01T08:00:00.000Z" },
+  { id: "sugar-002", value: 112, unit: "mg/dL", recordedAt: "2026-12-02T08:00:00.000Z" },
+  { id: "sugar-003", value: 108, unit: "mg/dL", recordedAt: "2026-12-03T08:00:00.000Z" },
+  { id: "sugar-004", value: 118, unit: "mg/dL", recordedAt: "2026-12-04T08:00:00.000Z" },
+  { id: "sugar-005", value: 110, unit: "mg/dL", recordedAt: "2026-12-05T08:00:00.000Z" },
 ];
 
 export const mockBloodPressureReadings = [
-  { id: "bp-001", systolic: 125, diastolic: 82, unit: "mmHg", recordedAt: "2026-11-29" },
-  { id: "bp-002", systolic: 130, diastolic: 85, unit: "mmHg", recordedAt: "2026-11-30" },
-  { id: "bp-003", systolic: 122, diastolic: 80, unit: "mmHg", recordedAt: "2026-12-01" },
-  { id: "bp-004", systolic: 128, diastolic: 84, unit: "mmHg", recordedAt: "2026-12-02" },
-  { id: "bp-005", systolic: 126, diastolic: 81, unit: "mmHg", recordedAt: "2026-12-03" },
-  { id: "bp-006", systolic: 132, diastolic: 86, unit: "mmHg", recordedAt: "2026-12-04" },
-  { id: "bp-007", systolic: 124, diastolic: 82, unit: "mmHg", recordedAt: "2026-12-05" },
+  { id: "bp-001", systolic: 125, diastolic: 82, unit: "mmHg", recordedAt: "2026-12-01T08:00:00.000Z" },
+  { id: "bp-002", systolic: 130, diastolic: 85, unit: "mmHg", recordedAt: "2026-12-02T08:00:00.000Z" },
+  { id: "bp-003", systolic: 122, diastolic: 80, unit: "mmHg", recordedAt: "2026-12-03T08:00:00.000Z" },
+  { id: "bp-004", systolic: 128, diastolic: 84, unit: "mmHg", recordedAt: "2026-12-04T08:00:00.000Z" },
+  { id: "bp-005", systolic: 126, diastolic: 81, unit: "mmHg", recordedAt: "2026-12-05T08:00:00.000Z" },
 ];
